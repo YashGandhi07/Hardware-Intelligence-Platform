@@ -1,6 +1,6 @@
 # NORTHFLINT — Project Handoff
 
-Concise, factual state for the next Claude Code session. Update at major
+Concise, factual state for continuing development. Update at major
 milestones only. Last updated: 2026-12-02 (Section 8A merged; physical checks pending).
 
 ## 1. Git state
