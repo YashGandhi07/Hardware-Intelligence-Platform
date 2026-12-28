@@ -47,7 +47,7 @@ flowchart LR
 ```
 
 The API runs the engine without a shell and rejects any report that does not
-match its schema, so a crashed or altered engine cannot write results.
+match its schema, so a crash or a broken report never reaches the database.
 
 ## Measured results
 
