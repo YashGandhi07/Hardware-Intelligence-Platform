@@ -10,6 +10,18 @@ and ML-guided optimization.
 Everything runs locally today. The API, dashboard and agents listen on
 loopback only, and LAN and internet access are deliberately disabled.
 
+![Dashboard with live CPU and memory readings from an Apple M5](docs/images/dashboard.png)
+
+*Live readings from the development Mac.*
+
+## The problem
+
+Hardware numbers are easy to collect and easy to misread. Tools report a
+single best time, mix up estimates with measurements, or need a cloud account
+to show what your own computer is doing. NORTHFLINT keeps the data on your
+machine, stores every sample of every run, and says whether a difference
+between two runs is supported by the samples or is likely noise.
+
 ## What it does today
 
 - **Hardware monitoring:** live CPU and memory telemetry, recorded history, and
@@ -21,6 +33,45 @@ loopback only, and LAN and internet access are deliberately disabled.
 - **Secure transport foundation:** HTTPS with a private CA, a local operator
   token for command-line writes, and a LAN listener that is prepared but not
   enabled.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  W[Dashboard<br/>Next.js] -->|JSON and live stream| A[API<br/>FastAPI, 127.0.0.1 only]
+  G[Desktop agent] -->|device credential| A
+  A -->|runs as a subprocess| E[Benchmark engine<br/>C++20]
+  A --> T[CPU and memory readings]
+  A --> D[(PostgreSQL)]
+  G --> N[nvidia-smi, read-only]
+```
+
+The API runs the engine without a shell and rejects any report that does not
+match its schema, so a crashed or altered engine cannot write results.
+
+## Measured results
+
+Apple M5, 16 GB, Apple clang 21 Release build, on battery, 28 December 2026.
+30 measured runs each after warm-up, 16,777,216 elements.
+
+| Workload | Threads | Median | 95th percentile |
+|---|---:|---:|---:|
+| Row sums, row by row | 1 | 7.44 ms | 7.56 ms |
+| Row sums, column by column | 1 | 41.54 ms | 42.42 ms |
+| Vector add | 1 | 1.75 ms | 1.83 ms |
+| Vector add | 2 | 1.74 ms | 1.78 ms |
+| Vector add | 4 | 1.76 ms | 2.07 ms |
+| Vector add | 8 | 1.71 ms | 2.07 ms |
+
+- Reading a matrix in memory order is 5.6 times faster than reading it across
+  rows. A second pair of runs gave the same ratio.
+- More threads did not speed up vector add at this size. That fits a workload
+  limited by memory bandwidth, which these runs do not prove.
+
+![Saved benchmark experiments with median, mean, p95 and standard deviation](docs/images/benchmarks.png)
+
+Reproduce them with `POST /api/v1/benchmarks/run`, described in
+[`backend/README.md`](backend/README.md).
 
 ## Planned (not built yet)
 
@@ -75,6 +126,18 @@ This builds the command-line tools used by the backend (`aether_cpu_profile`,
 the tests; `aether_engine` is only a build smoke test. Build output in
 `cpp/build/` is ignored by Git. See [`backend/README.md`](backend/README.md)
 for the Python packages, the API, PostgreSQL setup and the Python tests.
+
+## Tests
+
+```bash
+ctest --test-dir cpp/build                       # C++ engine
+cd backend && .venv/bin/python -m pytest         # API, agent, security, database
+cd frontend && npm run lint && npm test          # dashboard
+cd frontend && npm run build && npm run test:e2e # dashboard in a browser
+```
+
+Database tests need a PostgreSQL test database, and Windows-only tests skip
+themselves elsewhere. CI runs everything on macOS, Linux and Windows.
 
 ## Status
 
