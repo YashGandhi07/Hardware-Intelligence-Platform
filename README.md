@@ -1,4 +1,4 @@
-# NORTHFLINT
+# NORTHFLINT: Hardware Intelligence Platform
 
 **Cross-Platform Computing & GPU Performance Platform**
 

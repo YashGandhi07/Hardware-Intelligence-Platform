@@ -6,9 +6,10 @@ milestones only. Last updated: 2026-12-02 (Section 8A merged; physical checks pe
 ## 1. Git state
 
 - `main` at `2438399` (PR #21, Section 8A), synced with GitHub.
-- Repository: https://github.com/YashGandhi07/NORTHFLINT (renamed from
-  `YashGandhi07/AETHER-X` on 2026-12-02; GitHub redirects the old URL, so
-  never create a new repository named `AETHER-X`). `origin` uses the new URL.
+- Repository: https://github.com/YashGandhi07/Hardware-Intelligence-Platform
+  (called `AETHER-X` until 2026-12-02 and `NORTHFLINT` until 2026-12-28; GitHub
+  redirects the old URLs, so never create a new repository with either name).
+  `origin` uses the new URL.
 - The local folder stays `~/Documents/aether-x` on purpose.
 
 ## 1a. Name and compatibility
