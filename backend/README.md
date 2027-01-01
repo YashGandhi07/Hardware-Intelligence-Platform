@@ -77,11 +77,11 @@ Response (`200`): `status: "succeeded"`, `run_id`, `generated_at_utc`, `time_uni
 
 * **Localhost only.** Requests from any non-loopback client get `403 local_only`;
   browser requests with an `Origin` outside `AETHER_CORS_ORIGINS` get
-  `403 origin_not_allowed`. Requests that change state (benchmarks, recording,
-  emergency stop and resume) are refused from browsers even from an allowed
-  origin (`403 browser_write_not_allowed`): a body-less POST needs no CORS
-  preflight, so the origin list alone would not stop a page on that origin.
-  Use curl or another non-browser client with the local operator token
+  `403 origin_not_allowed`. A browser on an allowed origin also needs the owner's
+  session and CSRF token to change state (benchmarks, recording, emergency stop and resume):
+  a body-less POST needs no CORS preflight, so the origin list alone would
+  not stop a page on that origin.
+  Command-line clients send the local operator token
   (`X-AETHER-Local-Token`, see [Local operator token](#local-operator-token)). `AETHER_ENABLE_BENCHMARKS=0` disables the
   endpoint (`403 benchmarks_disabled`).
 * **Strict input.** Unknown fields, strings/floats/booleans where integers are
@@ -97,8 +97,6 @@ Response (`200`): `status: "succeeded"`, `run_id`, `generated_at_utc`, `time_uni
   independent reference and writes no report if verification fails
   (`502 engine_failed`). A report that is malformed or does not match the request
   is rejected (`502 engine_bad_output`).
-* **Not a browser API yet.** CORS allows only `GET`, so web pages cannot call
-  this endpoint until authentication is added.
 * Timings depend on the machine and its current load; repeat runs and compare
   medians rather than single values.
 
@@ -289,7 +287,8 @@ Status: **online** (contact within 90 s), **stale** (90 s-10 min),
 Run on macOS (Apple Silicon). The Windows code is unit-tested on GitHub's
 Windows runners (DPAPI, the lock, the registry CPU name) but has not yet been
 run on a real Windows PC, and GPU readings have only been tested against
-recorded `nvidia-smi` output. Linux paths have not been run.
+recorded `nvidia-smi` output. On Linux the full Python suite runs in CI, but the
+agent has not been used on a real Linux computer.
 
 ### Trying the agent on a Windows PC
 
@@ -407,7 +406,7 @@ backend/.venv/bin/pytest backend
 
 This runs the `aether_bench` tests (fake executables, synthetic fixtures
 labelled `TEST_FIXTURE`), the API tests (FastAPI `TestClient` with a synthetic
-metadata provider) and three integration tests against the real C++ binaries.
+metadata provider) and integration tests against the real C++ binaries.
 The integration tests are skipped when the engine is not built; set
 `AETHER_REQUIRE_INTEGRATION=1` to make that a failure instead.
 
@@ -505,6 +504,7 @@ the name (`cpu_utilization_percent`, `cpu_logical_count`, `memory_total_bytes`,
 * Other CHECKs enforce ranges (percentages 0–100, NaN/Infinity rejected,
   available ≤ total memory) and the device id format. `(device_id,
   collected_at)` is unique and indexed; `collected_at` is indexed on its own.
+
 ### Telemetry reliability
 
 * **One hardware sample at a time.** `/current`, recordings and the stream all

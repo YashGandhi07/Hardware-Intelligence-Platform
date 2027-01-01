@@ -40,7 +40,7 @@ reporting for your user account (CI sets `NEXT_TELEMETRY_DISABLED=1`).
   metric is shown as "Unavailable" with the backend's reason and drawn as a
   gap in charts; it is never shown as 0.
 * **Live vs saved.** Live data is badged "Live · not saved"; history is
-  "Saved · not live" and comes from PostgreSQL. The dashboard never writes.
+  "Saved · not live" and comes from PostgreSQL. Watching live data saves nothing.
 * **Monitoring status:** Connecting, Live, Reconnecting, Backend offline,
   Monitoring stopped (backend emergency stop), Stream limit reached, Paused.
   Before opening the stream the dashboard reads `/telemetry/stream/status`,
@@ -67,14 +67,14 @@ reporting for your user account (CI sets `NEXT_TELEMETRY_DISABLED=1`).
   device pairing (with the code the device displays), revocation (after a
   confirmation) and sign out. The Actions page is read-only. Benchmarks and
   recordings are still started from the command line. Remote desktop, game
-  streaming, power management, GPU telemetry and iPhone access are listed as
+  streaming, power management and iPhone access are listed as
   "Coming later" with no buttons.
 * **Device status.** Online means an authenticated heartbeat in the last 90 s;
   stale means heartbeats were missed (up to 10 minutes); offline is explained
   by its reason (the agent said it stopped, never connected, or no recent
   contact) and never as "off". Each device shows the OS, CPU, memory and
   capabilities its agent reported, labelled "not verified"; anything not
-  reported says so (the agent does not detect GPUs, so none is shown). Wake,
+  reported says so (only NVIDIA GPUs are detected). Wake,
   Restart and Remote desktop are shown disabled: not available yet. While
   a pairing code waits for its device, the page checks for the claim every
   5 s (a database read, no hardware sampling).

@@ -1,14 +1,11 @@
 # NORTHFLINT: Hardware Intelligence Platform
 
-**Cross-Platform Computing & GPU Performance Platform**
+NORTHFLINT is my platform for measuring how my own computers perform. A C++ engine runs CPU
+benchmarks, a FastAPI service stores every sample in PostgreSQL, and a web
+dashboard shows live readings, compares runs and manages paired devices.
 
-NORTHFLINT connects your own computers into one secure, owner-controlled
-platform. It measures and analyses their hardware and performance, manages
-paired devices, and is building toward secure remote connectivity and GPU
-and ML-guided optimization.
-
-Everything runs locally today. The API, dashboard and agents listen on
-loopback only, and LAN and internet access are deliberately disabled.
+Everything runs on one computer today: the API and dashboard listen on loopback
+only, and network access is deliberately disabled.
 
 ![Dashboard with live CPU and memory readings from an Apple M5](docs/images/dashboard.png)
 
@@ -30,9 +27,8 @@ between two runs is supported by the samples or is likely noise.
   PostgreSQL, and statistical comparison of two runs.
 - **Secure device management:** owner sign-in, owner-approved device pairing,
   revocable device credentials and an audited action framework.
-- **Secure transport foundation:** HTTPS with a private CA, a local operator
-  token for command-line writes, and a LAN listener that is prepared but not
-  enabled.
+- **Secure transport:** HTTPS with a private CA and a local operator token for
+  command-line writes. A LAN listener is prepared but not enabled.
 
 ## Architecture
 
@@ -73,43 +69,29 @@ Apple M5, 16 GB, Apple clang 21 Release build, on battery, 28 December 2026.
 Reproduce them with `POST /api/v1/benchmarks/run`, described in
 [`backend/README.md`](backend/README.md).
 
-## Planned (not built yet)
+## Engineering decisions
 
-- Secure LAN and remote connectivity
-- Native iPhone application
-- Remote desktop and file access
-- Remote wake and power management
-- Game streaming
-- CUDA/Triton GPU optimization and ML-guided tuning
-
-The full list and its current status are under [Status](#status).
-
-## Engineering goals
-
-- Back every performance claim with reproducible benchmarks and automated tests
-- Write and tune GPU kernels (CUDA) and measure the speedups carefully
-- Engineer performance-critical systems in modern C++
-- Serve tools through a FastAPI backend and a Next.js/React frontend
-- Treat security as a feature: local-only by default, nothing enabled implicitly
-
-## Development environment
-
-- **Primary:** MacBook
-- **GPU work:** NVIDIA RTX 4060 Ti PC (CUDA kernels and GPU experiments)
+- **The engine is a separate process.** A crash or hang in C++ cannot take the
+  API down, and a report is checked against its schema before it is saved.
+- **I store every sample**, not only the average, so two runs can be compared
+  with a Mann-Whitney U test. The comparison keeps what was observed apart from
+  what the samples support.
+- **Unavailable is not zero.** A reading the system cannot give is stored as
+  missing, with the reason.
+- **I don't trust loopback alone.** Writes from the command line need a token
+  that only the owner can read; writes from a browser need the owner's session
+  and a CSRF token.
 
 ## Repository layout
 
-| Folder        | Purpose                                         |
-|---------------|-------------------------------------------------|
-| `backend/`    | FastAPI services and REST APIs                  |
-| `frontend/`   | Next.js / React / TypeScript web dashboard      |
-| `ml/`         | Machine learning models, training, and evaluation |
-| `gpu/`        | GPU kernels (CUDA) and GPU optimization work    |
-| `cpp/`        | C++ systems and performance engineering         |
-| `benchmarks/` | Performance experiments and results             |
-| `tests/`      | Automated tests across the project              |
-| `docs/`       | Architecture notes and documentation            |
-| `infra/`      | Docker, deployment, and environment setup       |
+| Folder | Contents |
+|---|---|
+| `cpp/` | Benchmark engine and its tests |
+| `backend/` | API, telemetry, desktop agent, migrations and tests |
+| `frontend/` | Next.js dashboard |
+| `docs/` | Handoff notes, validation procedure and images |
+
+`gpu/`, `ml/`, `infra/`, `benchmarks/` and `tests/` are empty placeholders.
 
 ## Building the C++ engine
 
@@ -137,88 +119,32 @@ cd frontend && npm run build && npm run test:e2e # dashboard in a browser
 ```
 
 Database tests need a PostgreSQL test database, and Windows-only tests skip
-themselves elsewhere. CI runs everything on macOS, Linux and Windows.
+themselves elsewhere.
+
+CI runs the C++ tests and the full Python suite on macOS and Linux, the agent's
+tests on Windows, and the dashboard's unit and browser tests on Linux. On
+31 December 2026 that was 962 Python tests on macOS, 961 on Linux, 36 on Windows,
+and 75 unit and 25 browser tests of the dashboard, all passing. Pull requests
+that touch the code concerned also run C++ sanitizers, security mutation tests
+and a dependency scan.
 
 ## Status
 
-Implemented:
+| Part | State |
+|---|---|
+| C++20 benchmark engine | Vector add (one or several threads) and matrix traversal; every output is checked against a reference |
+| API and PostgreSQL storage | Benchmarks, history, comparison, telemetry and a live stream with an emergency stop |
+| Dashboard | Live and saved telemetry, experiments, devices, pairing and sign-in |
+| Accounts and pairing | One owner account, single-use pairing codes, revocable device credentials, audit log. No action runs on a device yet |
+| Desktop agent | Run on macOS. Tested on Linux and Windows in CI, but **not yet run on a real Windows PC or NVIDIA GPU** |
+| HTTPS and LAN access | HTTPS works on loopback; the LAN listener is not enabled |
 
-- [x] **C++20 CPU benchmark engine** (`cpp/`): `vector_add`, `std::thread`
-      parallel `vector_add`, and row- vs column-major matrix traversal. Every
-      output is checked against a reference; reports contain every sample,
-      summary statistics, and hardware and build metadata.
-- [x] **Python interface** (`backend/aether_bench`): runs the engine without a
-      shell and strictly validates its JSON reports.
-- [x] **FastAPI backend** (`backend/aether_api`, localhost only): health, system
-      metadata and benchmark execution endpoints.
-- [x] **PostgreSQL storage**: experiment schema with Alembic migrations; every
-      benchmark run is saved, with history and lookup endpoints.
-- [x] **Hardware telemetry** (`backend/aether_telemetry`, localhost only): live
-      CPU and memory readings (`/telemetry/current`), explicit recording to
-      PostgreSQL with a history endpoint, a Server-Sent Events stream shared by
-      all clients (`/telemetry/stream`), and an emergency stop. Read-only:
-      nothing changes hardware or OS settings.
+**Next:** checks on a Windows PC with an RTX 4060 Ti, then LAN connectivity.
+**Later, not started:** CUDA kernels, ML-guided tuning, an iPhone app, remote
+desktop and file access, remote wake and game streaming.
 
-- [x] **Web dashboard** (`frontend/`, Next.js + TypeScript, localhost only):
-      live telemetry over SSE with a chart, saved telemetry history, benchmark
-      experiments with details, this machine's hardware, sign-in, registered
-      devices and pairing, a read-only actions view, and settings. See [`frontend/README.md`](frontend/README.md).
-- [x] **Owner accounts, device pairing and authorized actions** (Section 5,
-      localhost only): one explicitly created owner account with Argon2id
-      passwords, HttpOnly session cookies and CSRF tokens; owner-approved,
-      single-use, expiring device pairing with revocable credentials; an
-      allowlisted, audited action framework (nothing executes on a device
-      yet). See [`backend/SECURITY.md`](backend/SECURITY.md).
-- [x] **Desktop agent foundation** (Section 6, `backend/aether_agent`):
-      pairs a computer with owner approval and sends authenticated heartbeats
-      with real OS, CPU and memory information; online, stale, offline and
-      revoked states on the Devices page. Foreground only, nothing installed,
-      no command execution. Run on macOS.
-- [x] **Windows agent and NVIDIA GPU readings** (Section 7A): DPAPI-protected
-      credential, Windows-safe locking and shutdown, read-only `nvidia-smi`
-      readings and an offline `probe` command. Tested on GitHub's Windows
-      runners only; **not yet run on a real Windows PC or GPU.**
-- [x] **Performance Investigator**: compares two like-for-like saved
-      experiments (`/benchmarks/compare`), keeping observed differences
-      apart from what a Mann-Whitney U test on the samples supports.
-- [x] **Secure transport foundation** (Section 7B, loopback only): the agent
-      can talk HTTPS with a pinned private CA, hostname and expiry checks, and
-      the CA bound to its credential; the server refuses proxy forwarding
-      headers. Nothing listens beyond 127.0.0.1.
-- [x] **LAN readiness, prepared but not enabled** (Section 7C): one app-wide
-      policy refusing non-loopback clients (only three agent endpoints may
-      later open, over HTTPS); a validated listener launcher that refuses
-      0.0.0.0, public addresses and plain-HTTP LAN listeners and will not
-      start a LAN listener yet; an owner PKI tool (private CA, 90-day server
-      certificates, rotation); HSTS and Secure cookies over HTTPS.
-- [x] **Network security hardening** (Section 7D): a local operator token
-      (owner-only file) for command-line writes, rate limits that count an
-      IPv6 /64 as one client, and a passphrase-encrypted CA key.
-- [x] **CI** (`.github/workflows/ci.yml`): frontend lint, types, unit, build
-      and browser tests; C++ build and tests and the full Python suite on macOS
-      and Linux, including the database tests against a throwaway PostgreSQL 18
-      cluster; the agent's Windows tests on a Windows runner.
-- [x] **Deep checks** (`.github/workflows/assurance.yml`): C++ sanitizers,
-      security mutation tests and a dependency vulnerability scan, run on pull
-      requests that touch the code they cover.
-
-Pending:
-
-- [ ] Physical RTX 4060 Ti verification (`probe` compared with `nvidia-smi`).
-- [ ] Windows pairing and console-close, log-off and shutdown testing on a
-      real PC.
-- [ ] Secure LAN connectivity and TLS certificate provisioning (see
-      `backend/SECURITY.md`, Section 7B, for what it requires).
-- [ ] Native iPhone application.
-- [ ] Remote desktop and authorized file access.
-- [ ] Remote wake and power management for supported hardware.
-- [ ] Remote game streaming.
-- [ ] CUDA/Triton performance optimization.
-- [ ] ML-guided optimization and reproducible reports.
-- [ ] Final cross-platform testing and security review.
-
-Not started yet: `gpu/`, `ml/` and `infra/` are placeholders. `docs/`
-holds the project handoff (`docs/HANDOFF.md`).
+The security design and what it does not cover are in
+[`backend/SECURITY.md`](backend/SECURITY.md).
 
 ## Naming and compatibility
 
